@@ -1,0 +1,185 @@
+/**
+ * LLM SEO Generator Admin Styles
+ */
+
+/* Meta Box Styles */
+#llm-seo-meta-box {
+    padding: 10px 0;
+}
+
+#llm-seo-meta-box .llm-seo-current-data {
+    background: #f9f9f9;
+    border: 1px solid #ddd;
+    padding: 10px;
+    margin: 10px 0;
+    border-radius: 4px;
+}
+
+#llm-seo-meta-box .llm-seo-current-data h4 {
+    margin: 0 0 10px 0;
+    color: #333;
+}
+
+#llm-seo-meta-box .llm-seo-current-data p {
+    margin: 5px 0;
+    font-size: 13px;
+}
+
+#llm-seo-generate-btn {
+    width: 100%;
+    margin: 10px 0;
+}
+
+#llm-seo-loading {
+    text-align: center;
+    padding: 10px;
+    background: #fff3cd;
+    border: 1px solid #ffeaa7;
+    border-radius: 4px;
+    margin: 10px 0;
+}
+
+#llm-seo-results {
+    margin: 10px 0;
+}
+
+.llm-seo-generated-data {
+    background: #d4edda;
+    border: 1px solid #c3e6cb;
+    padding: 10px;
+    border-radius: 4px;
+    margin: 10px 0;
+}
+
+.llm-seo-generated-data h4 {
+    margin: 0 0 10px 0;
+    color: #155724;
+}
+
+.llm-seo-generated-data p {
+    margin: 5px 0;
+    font-size: 13px;
+}
+
+/* Settings Page Styles */
+.llm-seo-settings-section {
+    background: #fff;
+    border: 1px solid #ccd0d4;
+    box-shadow: 0 1px 1px rgba(0,0,0,.04);
+    margin: 20px 0;
+    padding: 20px;
+}
+
+.llm-seo-settings-section h3 {
+    margin-top: 0;
+}
+
+.llm-seo-api-test {
+    margin: 10px 0;
+}
+
+.llm-seo-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 20px;
+    margin: 20px 0;
+}
+
+.llm-seo-stat-card {
+    background: #fff;
+    border: 1px solid #ccd0d4;
+    padding: 20px;
+    text-align: center;
+    border-radius: 4px;
+}
+
+.llm-seo-stat-number {
+    font-size: 2em;
+    font-weight: bold;
+    color: #0073aa;
+    display: block;
+}
+
+.llm-seo-stat-label {
+    color: #666;
+    font-size: 14px;
+    margin-top: 5px;
+}
+
+/* Bulk Processing Styles */
+.llm-seo-bulk-section {
+    margin: 20px 0;
+}
+
+.llm-seo-progress-bar {
+    width: 100%;
+    height: 20px;
+    background: #f0f0f1;
+    border-radius: 10px;
+    overflow: hidden;
+    margin: 10px 0;
+}
+
+.llm-seo-progress-fill {
+    height: 100%;
+    background: #00a32a;
+    transition: width 0.3s ease;
+}
+
+.llm-seo-log {
+    background: #f6f7f7;
+    border: 1px solid #ddd;
+    padding: 10px;
+    height: 200px;
+    overflow-y: auto;
+    font-family: monospace;
+    font-size: 12px;
+    margin: 10px 0;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .llm-seo-stats-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Notice styles */
+.llm-seo-notice {
+    margin: 10px 0;
+}
+
+.llm-seo-notice.notice-warning {
+    border-left-color: #ffb900;
+}
+
+.llm-seo-notice.notice-error {
+    border-left-color: #d63638;
+}
+
+.llm-seo-notice.notice-success {
+    border-left-color: #00a32a;
+}
+
+/* Button variations */
+.llm-seo-button-secondary {
+    background: #f6f7f7;
+    border-color: #ddd;
+    color: #50575e;
+}
+
+.llm-seo-button-secondary:hover {
+    background: #f0f0f1;
+    border-color: #999;
+}
+
+.llm-seo-button-danger {
+    background: #d63638;
+    border-color: #d63638;
+    color: #fff;
+}
+
+.llm-seo-button-danger:hover {
+    background: #b32d2e;
+    border-color: #b32d2e;
+}
