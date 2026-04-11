@@ -896,35 +896,86 @@ class LLM_SEO_Ajax_Handlers
      */
     private function parse_media_response($response, $fields)
     {
-        // Try to extract JSON from the response
-        if (preg_match('/\{[^}]+\}/', $response, $matches)) {
-            $json_str = $matches[0];
-        } else {
-            $json_str = $response;
+        // Strip common markdown code fences (```json ... ```).
+        $cleaned = trim($response);
+        $cleaned = preg_replace('/^```(?:json)?\s*/i', '', $cleaned);
+        $cleaned = preg_replace('/\s*```\s*$/', '', $cleaned);
+
+        // Try to extract the outermost balanced JSON object from the response.
+        $json_str = $this->extract_json_object($cleaned);
+        if ($json_str === null) {
+            $json_str = $cleaned;
         }
 
         $metadata = json_decode($json_str, true);
 
-        if (json_last_error() !== JSON_ERROR_NONE) {
+        if (json_last_error() !== JSON_ERROR_NONE || !is_array($metadata)) {
             throw new Exception(__('Could not parse metadata from LLM response', 'llm-seo-generator'));
         }
 
-        // Validate and sanitize fields
+        // Collect whatever fields the LLM actually returned. Missing fields are skipped,
+        // not fatal — a partial save is better than losing everything.
         $result = array();
         foreach ($fields as $field) {
-            if (isset($metadata[$field])) {
+            if (isset($metadata[$field]) && is_string($metadata[$field]) && $metadata[$field] !== '') {
                 $result[$field] = sanitize_text_field($metadata[$field]);
-                // No truncation - let LLM generate naturally concise content
             }
         }
 
-        // Ensure we got all requested fields
-        $missing_fields = array_diff($fields, array_keys($result));
-        if (!empty($missing_fields)) {
-            throw new Exception(__('Missing fields in LLM response: ', 'llm-seo-generator') . implode(', ', $missing_fields));
+        if (empty($result)) {
+            throw new Exception(__('LLM response did not contain any of the requested fields', 'llm-seo-generator'));
         }
 
         return $result;
+    }
+
+    /**
+     * Extract the first balanced JSON object from a string.
+     *
+     * Handles nested braces and quoted strings (including escaped quotes).
+     *
+     * @param string $text Source text.
+     * @return string|null The JSON substring, or null if no object was found.
+     */
+    private function extract_json_object($text)
+    {
+        $len = strlen($text);
+        $start = strpos($text, '{');
+        if ($start === false) {
+            return null;
+        }
+
+        $depth = 0;
+        $in_string = false;
+        $escape = false;
+
+        for ($i = $start; $i < $len; $i++) {
+            $ch = $text[$i];
+
+            if ($in_string) {
+                if ($escape) {
+                    $escape = false;
+                } elseif ($ch === '\\') {
+                    $escape = true;
+                } elseif ($ch === '"') {
+                    $in_string = false;
+                }
+                continue;
+            }
+
+            if ($ch === '"') {
+                $in_string = true;
+            } elseif ($ch === '{') {
+                $depth++;
+            } elseif ($ch === '}') {
+                $depth--;
+                if ($depth === 0) {
+                    return substr($text, $start, $i - $start + 1);
+                }
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -978,12 +1029,64 @@ class LLM_SEO_Ajax_Handlers
             $attachment_ids = $this->find_images_missing_fields($fields);
         }
 
+        // Per-field breakdown of what's missing within the found set
+        $breakdown = $this->count_missing_per_field($attachment_ids, $fields);
+
         wp_send_json_success(array(
             'count' => count($attachment_ids),
             'attachment_ids' => $attachment_ids,
             'fields' => $fields,
-            'mode' => $mode
+            'mode' => $mode,
+            'breakdown' => $breakdown,
         ));
+    }
+
+    /**
+     * Count how many attachments in the given set are missing each selected field.
+     *
+     * @param array $attachment_ids Attachment IDs to inspect.
+     * @param array $fields         Fields selected by the user.
+     * @return array Map of field => count of images missing that field.
+     */
+    private function count_missing_per_field($attachment_ids, $fields)
+    {
+        $breakdown = array();
+        foreach ($fields as $field) {
+            $breakdown[$field] = 0;
+        }
+
+        foreach ($attachment_ids as $attachment_id) {
+            $attachment = get_post($attachment_id);
+            if (!$attachment) {
+                continue;
+            }
+
+            foreach ($fields as $field) {
+                switch ($field) {
+                    case 'title':
+                        // Titles are auto-populated by WordPress, so treat as always "to be regenerated".
+                        $breakdown[$field]++;
+                        break;
+                    case 'alt_text':
+                        if (empty(get_post_meta($attachment_id, '_wp_attachment_image_alt', true))) {
+                            $breakdown[$field]++;
+                        }
+                        break;
+                    case 'caption':
+                        if (empty($attachment->post_excerpt)) {
+                            $breakdown[$field]++;
+                        }
+                        break;
+                    case 'description':
+                        if (empty($attachment->post_content)) {
+                            $breakdown[$field]++;
+                        }
+                        break;
+                }
+            }
+        }
+
+        return $breakdown;
     }
 
     /**
@@ -1025,21 +1128,25 @@ class LLM_SEO_Ajax_Handlers
         $query = new WP_Query($query_args);
         $all_ids = $query->posts;
 
-        // Filter attachments that are missing any of the specified fields
+        // Title doesn't participate in filtering — WordPress always auto-fills post_title from
+        // the filename, so "missing" never applies. Title is a tag-along: if selected, it gets
+        // regenerated on every image that gets processed for other reasons.
+        $filter_fields = array_values(array_diff($fields, array('title')));
+
+        // If only Title was selected, every image is eligible (the entire library needs new titles).
+        if (empty($filter_fields)) {
+            return $all_ids;
+        }
+
+        // Filter attachments that are missing any of the non-title selected fields
         $filtered_ids = array();
 
         foreach ($all_ids as $attachment_id) {
             $attachment = get_post($attachment_id);
             $should_include = false;
 
-            foreach ($fields as $field) {
+            foreach ($filter_fields as $field) {
                 switch ($field) {
-                    case 'title':
-                        if (empty($attachment->post_title)) {
-                            $should_include = true;
-                        }
-                        break;
-
                     case 'alt_text':
                         $alt_text = get_post_meta($attachment_id, '_wp_attachment_image_alt', true);
                         if (empty($alt_text)) {
@@ -1126,6 +1233,17 @@ class LLM_SEO_Ajax_Handlers
             'total_processed' => 0
         );
 
+        // Get active provider first (needed for all processing)
+        $active_provider = $this->provider_manager->get_active_provider();
+        if (!$active_provider || !$active_provider->is_available()) {
+            wp_send_json_error(array(
+                'message' => __('No active LLM provider available', 'llm-seo-generator')
+            ));
+            return;
+        }
+
+        $provider_id = $active_provider->get_provider_id();
+
         // Process each attachment
         foreach ($attachment_ids as $attachment_id) {
             try {
@@ -1156,8 +1274,7 @@ class LLM_SEO_Ajax_Handlers
                 $file_path = get_attached_file($attachment_id);
 
                 if ($file_path && file_exists($file_path) && is_readable($file_path)) {
-                    // Get active provider to determine if conversion is needed
-                    $provider_id = $active_provider->get_provider_id();
+                    // Use the provider_id we got earlier
 
                     // For Ollama, convert PNG/WebP to JPEG for better compatibility
                     if ($provider_id === 'ollama') {
@@ -1186,20 +1303,48 @@ class LLM_SEO_Ajax_Handlers
                     }
                 }
 
-                // Build prompt
-                $prompt = $this->build_media_prompt($attachment_id, $attachment_context, $fields, $custom_prompt, $seo_keywords);
-
-                // Get active provider
-                $active_provider = $this->provider_manager->get_active_provider();
-                if (!$active_provider || !$active_provider->is_available()) {
-                    throw new Exception(__('No active LLM provider available', 'llm-seo-generator'));
+                // In "missing" mode, only ask the LLM to generate fields that aren't already populated.
+                // Title is always regenerated (WordPress auto-fills titles from filenames).
+                $fields_to_generate = $fields;
+                if ($mode !== 'regenerate') {
+                    $attachment_post = get_post($attachment_id);
+                    $fields_to_generate = array_values(array_filter($fields, function ($field) use ($attachment_id, $attachment_post) {
+                        switch ($field) {
+                            case 'title':
+                                return true;
+                            case 'alt_text':
+                                return empty(get_post_meta($attachment_id, '_wp_attachment_image_alt', true));
+                            case 'caption':
+                                return !$attachment_post || empty($attachment_post->post_excerpt);
+                            case 'description':
+                                return !$attachment_post || empty($attachment_post->post_content);
+                        }
+                        return true;
+                    }));
                 }
 
-                // Generate content
+                // If nothing needs generating, skip the LLM call and mark as success.
+                if (empty($fields_to_generate)) {
+                    if (isset($temp_file_cleanup) && $temp_file_cleanup && file_exists($temp_file_cleanup)) {
+                        @unlink($temp_file_cleanup);
+                    }
+                    $results['success'][] = array(
+                        'id' => $attachment_id,
+                        'metadata' => array(),
+                        'skipped' => true,
+                    );
+                    $results['total_processed']++;
+                    continue;
+                }
+
+                // Build prompt
+                $prompt = $this->build_media_prompt($attachment_id, $attachment_context, $fields_to_generate, $custom_prompt, $seo_keywords);
+
+                // Generate content using the active provider we got earlier
                 $llm_response = $this->call_provider($active_provider, $prompt, $image_data, $mime_type);
 
                 // Parse response
-                $metadata = $this->parse_media_response($llm_response, $fields);
+                $metadata = $this->parse_media_response($llm_response, $fields_to_generate);
 
                 // Save metadata
                 $save_result = $this->media_data_handler->save_metadata($attachment_id, $metadata);

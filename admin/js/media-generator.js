@@ -590,11 +590,36 @@
                 success: function(response) {
                     if (response.success && response.data) {
                         const count = response.data.count;
+                        const breakdown = response.data.breakdown || {};
                         self.attachmentIds = response.data.attachment_ids;
                         self.stats.total = count;
 
                         if (count > 0) {
-                            $('#found-count').html('<strong>' + count + ' images found</strong>').css('color', '#00a32a');
+                            const fieldLabels = {
+                                title: 'Title',
+                                alt_text: 'Alt Text',
+                                caption: 'Caption',
+                                description: 'Description'
+                            };
+                            const parts = [];
+                            let titleSelected = false;
+                            Object.keys(breakdown).forEach(function(field) {
+                                if (field === 'title') {
+                                    titleSelected = true;
+                                    return;
+                                }
+                                const label = fieldLabels[field] || field;
+                                parts.push(breakdown[field] + ' missing ' + label);
+                            });
+                            if (titleSelected) {
+                                parts.push('Title will be regenerated on all');
+                            }
+                            let html = '<strong>' + count + ' images found</strong>';
+                            html += ' — all will be updated';
+                            if (parts.length > 0) {
+                                html += ' <span style="color:#555; font-weight:normal;">(' + parts.join(', ') + ')</span>';
+                            }
+                            $('#found-count').html(html).css('color', '#00a32a');
                             $('#bulk-progress-section').slideDown();
                             $('#bulk-total-count').text(count);
                             self.resetProgress();

@@ -151,12 +151,57 @@ class LLM_SEO_Claude_Provider extends LLM_SEO_Abstract_Provider
      */
     public function get_available_models()
     {
-        return array(
+        $fallback = array(
             'claude-3-haiku-20240307' => 'Claude 3 Haiku (Fast & Cost-effective)',
             'claude-3-sonnet-20240229' => 'Claude 3 Sonnet (Balanced)',
             'claude-3-opus-20240229' => 'Claude 3 Opus (Most Capable)',
-            'claude-3-5-sonnet-20241022' => 'Claude 3.5 Sonnet (Latest)'
+            'claude-3-5-sonnet-20241022' => 'Claude 3.5 Sonnet (Latest)',
         );
+
+        $api_key = $this->get_api_key();
+        if (empty($api_key)) {
+            return $fallback;
+        }
+
+        $cache_key = 'llm_seo_claude_models_' . md5($api_key);
+        $cached = get_transient($cache_key);
+        if (is_array($cached) && !empty($cached)) {
+            return $cached;
+        }
+
+        $response = wp_remote_get('https://api.anthropic.com/v1/models?limit=1000', array(
+            'headers' => array(
+                'x-api-key'         => $api_key,
+                'anthropic-version' => '2023-06-01',
+            ),
+            'timeout' => 15,
+        ));
+
+        if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) {
+            return $fallback;
+        }
+
+        $body = json_decode(wp_remote_retrieve_body($response), true);
+        if (empty($body['data']) || !is_array($body['data'])) {
+            return $fallback;
+        }
+
+        $models = array();
+        foreach ($body['data'] as $model) {
+            if (empty($model['id'])) {
+                continue;
+            }
+            $label = !empty($model['display_name']) ? $model['display_name'] : $model['id'];
+            $models[$model['id']] = $label;
+        }
+
+        if (empty($models)) {
+            return $fallback;
+        }
+
+        krsort($models);
+        set_transient($cache_key, $models, 12 * HOUR_IN_SECONDS);
+        return $models;
     }
 
     /**

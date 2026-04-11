@@ -36,6 +36,21 @@ class LLM_SEO_Admin_Settings
         add_action('admin_init', array($this, 'register_settings'));
         add_action('wp_ajax_llm_seo_test_provider', array($this, 'ajax_test_provider'));
         add_action('wp_ajax_llm_seo_detect_providers', array($this, 'ajax_detect_providers'));
+
+        // Clear cached model lists when API keys change
+        add_action('update_option_llm_seo_claude_api_key', array($this, 'clear_model_cache'));
+        add_action('add_option_llm_seo_claude_api_key', array($this, 'clear_model_cache'));
+        add_action('update_option_llm_seo_openai_api_key', array($this, 'clear_model_cache'));
+        add_action('add_option_llm_seo_openai_api_key', array($this, 'clear_model_cache'));
+    }
+
+    /**
+     * Clear cached model lists so next page load fetches fresh models from the API.
+     */
+    public function clear_model_cache()
+    {
+        global $wpdb;
+        $wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_llm_seo_claude_models_%' OR option_name LIKE '_transient_timeout_llm_seo_claude_models_%' OR option_name LIKE '_transient_llm_seo_openai_models_%' OR option_name LIKE '_transient_timeout_llm_seo_openai_models_%'");
     }
 
     /**
@@ -110,6 +125,12 @@ class LLM_SEO_Admin_Settings
         register_setting('llm_seo_settings', 'llm_seo_claude_max_tokens');
         register_setting('llm_seo_settings', 'llm_seo_claude_temperature');
 
+        // OpenAI settings
+        register_setting('llm_seo_settings', 'llm_seo_openai_api_key');
+        register_setting('llm_seo_settings', 'llm_seo_openai_model');
+        register_setting('llm_seo_settings', 'llm_seo_openai_max_tokens');
+        register_setting('llm_seo_settings', 'llm_seo_openai_temperature');
+
         // Ollama settings
         register_setting('llm_seo_settings', 'llm_seo_ollama_endpoint');
         register_setting('llm_seo_settings', 'llm_seo_ollama_model');
@@ -153,8 +174,7 @@ class LLM_SEO_Admin_Settings
                                                 <input type="radio"
                                                     name="llm_seo_active_provider"
                                                     value="<?php echo esc_attr($provider_id); ?>"
-                                                    <?php checked($active_provider, $provider_id); ?>
-                                                    <?php disabled(!$provider_info['available']); ?>>
+                                                    <?php checked($active_provider, $provider_id); ?>>
                                                 <?php echo esc_html($provider_info['name']); ?>
                                                 <span class="provider-type">(<?php echo esc_html($provider_info['type']); ?>)</span>
                                                 <?php if (!$provider_info['available']): ?>
@@ -749,7 +769,7 @@ class LLM_SEO_Admin_Settings
                                         <strong><?php _e('Only add missing metadata', 'llm-seo-generator'); ?></strong>
                                         <span class="llm-mode-badge"><?php _e('Safe, Recommended', 'llm-seo-generator'); ?></span>
                                         <p class="description">
-                                            <?php _e('Only processes images that don\'t have the selected metadata. Existing metadata is preserved.', 'llm-seo-generator'); ?>
+                                            <?php _e('Only processes images that are missing the selected Alt Text, Caption, or Description. Existing values for those fields are preserved. Title is a tag-along: if checked, it\'s regenerated on every image that gets picked up (and on every image in the library if Title is the only field selected).', 'llm-seo-generator'); ?>
                                         </p>
                                     </div>
                                 </label>

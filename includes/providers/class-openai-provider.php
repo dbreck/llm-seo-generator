@@ -151,13 +151,64 @@ class LLM_SEO_OpenAI_Provider extends LLM_SEO_Abstract_Provider
      */
     public function get_available_models()
     {
-        return array(
+        $fallback = array(
             'gpt-3.5-turbo' => 'GPT-3.5 Turbo (Fast & Cost-effective)',
-            'gpt-4' => 'GPT-4 (Most Capable)',
-            'gpt-4-turbo' => 'GPT-4 Turbo (Latest)',
-            'gpt-4o' => 'GPT-4o (Optimized)',
-            'gpt-4o-mini' => 'GPT-4o Mini (Efficient)'
+            'gpt-4'         => 'GPT-4 (Most Capable)',
+            'gpt-4-turbo'   => 'GPT-4 Turbo (Latest)',
+            'gpt-4o'        => 'GPT-4o (Optimized)',
+            'gpt-4o-mini'   => 'GPT-4o Mini (Efficient)',
         );
+
+        $api_key = $this->get_api_key();
+        if (empty($api_key)) {
+            return $fallback;
+        }
+
+        $cache_key = 'llm_seo_openai_models_' . md5($api_key);
+        $cached = get_transient($cache_key);
+        if (is_array($cached) && !empty($cached)) {
+            return $cached;
+        }
+
+        $response = wp_remote_get('https://api.openai.com/v1/models', array(
+            'headers' => array(
+                'Authorization' => 'Bearer ' . $api_key,
+            ),
+            'timeout' => 15,
+        ));
+
+        if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) {
+            return $fallback;
+        }
+
+        $body = json_decode(wp_remote_retrieve_body($response), true);
+        if (empty($body['data']) || !is_array($body['data'])) {
+            return $fallback;
+        }
+
+        $models = array();
+        foreach ($body['data'] as $model) {
+            if (empty($model['id'])) {
+                continue;
+            }
+            $id = $model['id'];
+            // Filter to chat-completion GPT models (skip embeddings, whisper, tts, dall-e, moderation, audio)
+            if (!preg_match('/^(gpt-|chatgpt-|o1|o3|o4)/i', $id)) {
+                continue;
+            }
+            if (preg_match('/(embedding|whisper|tts|dall-e|moderation|audio|realtime|transcribe|image)/i', $id)) {
+                continue;
+            }
+            $models[$id] = $id;
+        }
+
+        if (empty($models)) {
+            return $fallback;
+        }
+
+        ksort($models);
+        set_transient($cache_key, $models, 12 * HOUR_IN_SECONDS);
+        return $models;
     }
 
     /**
