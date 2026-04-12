@@ -579,6 +579,38 @@ class LLM_SEO_Admin_Settings
                 <!-- Single Image Tab Content -->
                 <div class="tab-content" id="tab-single-image" style="display: block;">
 
+                    <!-- Browse Missing Metadata -->
+                    <div class="llm-media-section llm-image-browser" id="single-image-browser">
+                        <div class="llm-browser-header">
+                            <h3><?php _e('Browse Images Missing Metadata', 'llm-seo-generator'); ?></h3>
+                            <div class="llm-browser-filters">
+                                <span class="llm-filter-label"><?php _e('Show images missing:', 'llm-seo-generator'); ?></span>
+                                <label><input type="checkbox" name="browse_single_fields[]" value="alt_text" checked> <?php _e('Alt Text', 'llm-seo-generator'); ?></label>
+                                <label><input type="checkbox" name="browse_single_fields[]" value="caption" checked> <?php _e('Caption', 'llm-seo-generator'); ?></label>
+                                <label><input type="checkbox" name="browse_single_fields[]" value="description" checked> <?php _e('Description', 'llm-seo-generator'); ?></label>
+                                <button type="button" class="button" id="single-browse-btn">
+                                    <span class="dashicons dashicons-search"></span>
+                                    <?php _e('Browse', 'llm-seo-generator'); ?>
+                                </button>
+                            </div>
+                        </div>
+                        <div id="single-browser-results" style="display:none;">
+                            <div class="llm-browser-status">
+                                <span id="single-browser-count"></span>
+                            </div>
+                            <div class="llm-browser-grid" id="single-browser-grid">
+                                <!-- Images inserted by JS -->
+                            </div>
+                            <div class="llm-browser-pagination" id="single-browser-pagination"></div>
+                        </div>
+                        <div id="single-browser-empty" style="display:none;">
+                            <p class="llm-browser-empty-msg"><?php _e('No images found missing the selected metadata fields.', 'llm-seo-generator'); ?></p>
+                        </div>
+                        <div id="single-browser-loading" style="display:none;">
+                            <span class="spinner is-active"></span> <?php _e('Searching...', 'llm-seo-generator'); ?>
+                        </div>
+                    </div>
+
                     <!-- Image Selection Section -->
                     <div class="llm-media-section" id="image-selection-section">
                         <div class="llm-media-grid">
@@ -876,6 +908,46 @@ class LLM_SEO_Admin_Settings
                                         </label>
                                     </div>
                                 </div>
+                            </div>
+                        </div>
+
+                        <!-- Browse Images Missing Metadata (Bulk) -->
+                        <div class="llm-image-browser" id="bulk-image-browser">
+                            <div class="llm-browser-header">
+                                <h3><?php _e('Browse Images Missing Metadata', 'llm-seo-generator'); ?></h3>
+                                <div class="llm-browser-filters">
+                                    <span class="llm-filter-label"><?php _e('Show images missing:', 'llm-seo-generator'); ?></span>
+                                    <label><input type="checkbox" name="browse_bulk_fields[]" value="alt_text" checked> <?php _e('Alt Text', 'llm-seo-generator'); ?></label>
+                                    <label><input type="checkbox" name="browse_bulk_fields[]" value="caption" checked> <?php _e('Caption', 'llm-seo-generator'); ?></label>
+                                    <label><input type="checkbox" name="browse_bulk_fields[]" value="description" checked> <?php _e('Description', 'llm-seo-generator'); ?></label>
+                                    <button type="button" class="button" id="bulk-browse-btn">
+                                        <span class="dashicons dashicons-search"></span>
+                                        <?php _e('Browse', 'llm-seo-generator'); ?>
+                                    </button>
+                                </div>
+                            </div>
+                            <div id="bulk-browser-results" style="display:none;">
+                                <div class="llm-browser-status">
+                                    <span id="bulk-browser-count"></span>
+                                    <div class="llm-browser-bulk-actions">
+                                        <button type="button" class="button button-small" id="bulk-browser-select-all"><?php _e('Select All on Page', 'llm-seo-generator'); ?></button>
+                                        <button type="button" class="button button-small" id="bulk-browser-select-none"><?php _e('Deselect All', 'llm-seo-generator'); ?></button>
+                                        <button type="button" class="button button-primary button-small" id="bulk-browser-use-selected" disabled>
+                                            <?php _e('Use Selected for Bulk Processing', 'llm-seo-generator'); ?>
+                                        </button>
+                                        <span id="bulk-browser-selected-count" class="llm-selected-count"></span>
+                                    </div>
+                                </div>
+                                <div class="llm-browser-grid" id="bulk-browser-grid">
+                                    <!-- Images inserted by JS -->
+                                </div>
+                                <div class="llm-browser-pagination" id="bulk-browser-pagination"></div>
+                            </div>
+                            <div id="bulk-browser-empty" style="display:none;">
+                                <p class="llm-browser-empty-msg"><?php _e('No images found missing the selected metadata fields.', 'llm-seo-generator'); ?></p>
+                            </div>
+                            <div id="bulk-browser-loading" style="display:none;">
+                                <span class="spinner is-active"></span> <?php _e('Searching...', 'llm-seo-generator'); ?>
                             </div>
                         </div>
 

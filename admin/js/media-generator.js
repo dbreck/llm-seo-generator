@@ -860,10 +860,325 @@
         }
     };
 
+    // ──────────────────────────────────────────────
+    // Image Browser — browse images missing metadata
+    // ──────────────────────────────────────────────
+    const ImageBrowser = {
+
+        // Separate state for single vs bulk browsers
+        browsers: {
+            single: { page: 1, allIds: [], selectedId: null },
+            bulk:   { page: 1, allIds: [], selectedIds: [] }
+        },
+
+        init: function() {
+            // Single image browser
+            $('#single-browse-btn').on('click', function() { ImageBrowser.browse('single'); });
+
+            // Bulk image browser
+            $('#bulk-browse-btn').on('click', function() { ImageBrowser.browse('bulk'); });
+
+            // Bulk selection actions
+            $('#bulk-browser-select-all').on('click', this.selectAllOnPage.bind(this));
+            $('#bulk-browser-select-none').on('click', this.deselectAll.bind(this));
+            $('#bulk-browser-use-selected').on('click', this.useSelectedForBulk.bind(this));
+        },
+
+        /**
+         * Fetch and display images missing metadata
+         */
+        browse: function(mode, page) {
+            var state = this.browsers[mode];
+            page = page || 1;
+            state.page = page;
+
+            var fields = [];
+            var fieldSelector = mode === 'single'
+                ? 'input[name="browse_single_fields[]"]:checked'
+                : 'input[name="browse_bulk_fields[]"]:checked';
+
+            $(fieldSelector).each(function() { fields.push($(this).val()); });
+
+            if (fields.length === 0) {
+                alert('Please select at least one metadata field to filter by.');
+                return;
+            }
+
+            var prefix = mode === 'single' ? 'single' : 'bulk';
+            var self = this;
+
+            $.ajax({
+                url: llmSeoAjax.ajaxurl,
+                type: 'POST',
+                data: {
+                    action: 'llm_browse_missing_images',
+                    nonce: llmSeoAjax.media_nonce,
+                    fields: fields,
+                    page: page,
+                    per_page: 24
+                },
+                beforeSend: function() {
+                    $('#' + prefix + '-browser-results').hide();
+                    $('#' + prefix + '-browser-empty').hide();
+                    $('#' + prefix + '-browser-loading').show();
+                },
+                success: function(response) {
+                    $('#' + prefix + '-browser-loading').hide();
+
+                    if (!response.success || !response.data) {
+                        $('#' + prefix + '-browser-empty').show();
+                        return;
+                    }
+
+                    var data = response.data;
+                    state.allIds = data.all_ids || [];
+
+                    if (data.images.length === 0) {
+                        $('#' + prefix + '-browser-empty').show();
+                        return;
+                    }
+
+                    $('#' + prefix + '-browser-count').html(
+                        '<strong>' + data.total + '</strong> images found missing metadata'
+                    );
+
+                    self.renderGrid(mode, data.images);
+                    self.renderPagination(mode, data.page, data.pages);
+                    $('#' + prefix + '-browser-results').show();
+                },
+                error: function() {
+                    $('#' + prefix + '-browser-loading').hide();
+                    alert('Error fetching images.');
+                }
+            });
+        },
+
+        /**
+         * Render the image grid
+         */
+        renderGrid: function(mode, images) {
+            var prefix = mode === 'single' ? 'single' : 'bulk';
+            var $grid = $('#' + prefix + '-browser-grid');
+            var state = this.browsers[mode];
+            var self = this;
+
+            $grid.empty();
+
+            var fieldLabels = {
+                alt_text: 'Alt',
+                caption: 'Cap',
+                description: 'Desc'
+            };
+
+            images.forEach(function(img) {
+                var isSelected = mode === 'single'
+                    ? state.selectedId === img.id
+                    : state.selectedIds.indexOf(img.id) !== -1;
+
+                var $item = $('<div class="llm-browser-item' + (isSelected ? ' llm-browser-item-selected' : '') + '" data-id="' + img.id + '">');
+
+                // Thumbnail
+                var thumbSrc = img.thumbnail || img.medium || '';
+                $item.append('<div class="llm-browser-thumb"><img src="' + thumbSrc + '" alt=""></div>');
+
+                // Missing field indicators
+                var $badges = $('<div class="llm-browser-badges">');
+                img.missing.forEach(function(field) {
+                    $badges.append('<span class="llm-badge llm-badge-missing">' + (fieldLabels[field] || field) + '</span>');
+                });
+                $item.append($badges);
+
+                // Filename
+                var displayName = img.filename.length > 20
+                    ? img.filename.substring(0, 18) + '...'
+                    : img.filename;
+                $item.append('<div class="llm-browser-filename" title="' + self.escapeAttr(img.filename) + '">' + self.escapeHtml(displayName) + '</div>');
+
+                $grid.append($item);
+            });
+
+            // Bind click events
+            $grid.find('.llm-browser-item').on('click', function() {
+                var id = parseInt($(this).data('id'), 10);
+                if (mode === 'single') {
+                    self.selectSingleImage(id, $(this));
+                } else {
+                    self.toggleBulkImage(id, $(this));
+                }
+            });
+        },
+
+        /**
+         * Select a single image from the browser
+         */
+        selectSingleImage: function(id, $el) {
+            var state = this.browsers.single;
+
+            // Deselect previous
+            $('#single-browser-grid .llm-browser-item').removeClass('llm-browser-item-selected');
+
+            state.selectedId = id;
+            $el.addClass('llm-browser-item-selected');
+
+            // Feed into the existing MediaGenerator flow
+            MediaGenerator.selectedAttachmentId = id;
+            MediaGenerator.fetchAttachmentData(id);
+        },
+
+        /**
+         * Toggle an image in bulk selection
+         */
+        toggleBulkImage: function(id, $el) {
+            var state = this.browsers.bulk;
+            var idx = state.selectedIds.indexOf(id);
+
+            if (idx === -1) {
+                state.selectedIds.push(id);
+                $el.addClass('llm-browser-item-selected');
+            } else {
+                state.selectedIds.splice(idx, 1);
+                $el.removeClass('llm-browser-item-selected');
+            }
+
+            this.updateBulkSelectedCount();
+        },
+
+        /**
+         * Select all images on the current page
+         */
+        selectAllOnPage: function(e) {
+            e.preventDefault();
+            var state = this.browsers.bulk;
+
+            $('#bulk-browser-grid .llm-browser-item').each(function() {
+                var id = parseInt($(this).data('id'), 10);
+                if (state.selectedIds.indexOf(id) === -1) {
+                    state.selectedIds.push(id);
+                }
+                $(this).addClass('llm-browser-item-selected');
+            });
+
+            this.updateBulkSelectedCount();
+        },
+
+        /**
+         * Deselect all images
+         */
+        deselectAll: function(e) {
+            e.preventDefault();
+            this.browsers.bulk.selectedIds = [];
+            $('#bulk-browser-grid .llm-browser-item').removeClass('llm-browser-item-selected');
+            this.updateBulkSelectedCount();
+        },
+
+        /**
+         * Update the bulk selected count display
+         */
+        updateBulkSelectedCount: function() {
+            var count = this.browsers.bulk.selectedIds.length;
+            $('#bulk-browser-selected-count').text(count > 0 ? count + ' selected' : '');
+            $('#bulk-browser-use-selected').prop('disabled', count === 0);
+        },
+
+        /**
+         * Feed selected images into BulkProcessor
+         */
+        useSelectedForBulk: function(e) {
+            e.preventDefault();
+            var state = this.browsers.bulk;
+
+            if (state.selectedIds.length === 0) {
+                return;
+            }
+
+            // Set up BulkProcessor with selected IDs
+            BulkProcessor.attachmentIds = state.selectedIds.slice();
+            BulkProcessor.selectedImageIds = state.selectedIds.slice();
+            BulkProcessor.stats.total = state.selectedIds.length;
+
+            // Show the count and progress section
+            var count = state.selectedIds.length;
+            $('#found-count').html('<strong>' + count + ' images selected</strong> from browser').css('color', '#00a32a').show();
+            $('#bulk-progress-section').slideDown();
+            $('#bulk-total-count').text(count);
+            BulkProcessor.resetProgress();
+
+            // Scroll to progress
+            $('html, body').animate({
+                scrollTop: $('#bulk-progress-section').offset().top - 100
+            }, 500);
+        },
+
+        /**
+         * Render pagination controls
+         */
+        renderPagination: function(mode, currentPage, totalPages) {
+            var prefix = mode === 'single' ? 'single' : 'bulk';
+            var $pag = $('#' + prefix + '-browser-pagination');
+            var self = this;
+
+            $pag.empty();
+
+            if (totalPages <= 1) {
+                return;
+            }
+
+            // Previous
+            if (currentPage > 1) {
+                $pag.append('<button type="button" class="button button-small llm-page-btn" data-page="' + (currentPage - 1) + '">&laquo; Prev</button>');
+            }
+
+            // Page numbers (show max 7 pages around current)
+            var startPage = Math.max(1, currentPage - 3);
+            var endPage = Math.min(totalPages, currentPage + 3);
+
+            if (startPage > 1) {
+                $pag.append('<button type="button" class="button button-small llm-page-btn" data-page="1">1</button>');
+                if (startPage > 2) {
+                    $pag.append('<span class="llm-page-ellipsis">...</span>');
+                }
+            }
+
+            for (var p = startPage; p <= endPage; p++) {
+                var activeClass = p === currentPage ? ' button-primary' : '';
+                $pag.append('<button type="button" class="button button-small llm-page-btn' + activeClass + '" data-page="' + p + '">' + p + '</button>');
+            }
+
+            if (endPage < totalPages) {
+                if (endPage < totalPages - 1) {
+                    $pag.append('<span class="llm-page-ellipsis">...</span>');
+                }
+                $pag.append('<button type="button" class="button button-small llm-page-btn" data-page="' + totalPages + '">' + totalPages + '</button>');
+            }
+
+            // Next
+            if (currentPage < totalPages) {
+                $pag.append('<button type="button" class="button button-small llm-page-btn" data-page="' + (currentPage + 1) + '">Next &raquo;</button>');
+            }
+
+            // Bind pagination clicks
+            $pag.find('.llm-page-btn').on('click', function() {
+                var pg = parseInt($(this).data('page'), 10);
+                self.browse(mode, pg);
+            });
+        },
+
+        escapeHtml: function(text) {
+            var div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        },
+
+        escapeAttr: function(text) {
+            return text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+    };
+
     // Initialize on document ready
     $(document).ready(function() {
         MediaGenerator.init();
         BulkProcessor.init();
+        ImageBrowser.init();
     });
 
 })(jQuery);

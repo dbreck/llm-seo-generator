@@ -52,6 +52,9 @@ class LLM_SEO_Ajax_Handlers
         // Bulk processing
         add_action('wp_ajax_llm_count_images_for_bulk', array($this, 'handle_count_images_for_bulk'));
         add_action('wp_ajax_llm_bulk_generate_media', array($this, 'handle_bulk_generate_media'));
+
+        // Image browser
+        add_action('wp_ajax_llm_browse_missing_images', array($this, 'handle_browse_missing_images'));
     }
 
     /**
@@ -1379,5 +1382,108 @@ class LLM_SEO_Ajax_Handlers
         }
 
         wp_send_json_success($results);
+    }
+
+    /**
+     * Handle AJAX request to browse images missing metadata.
+     *
+     * Returns a paginated list of image attachments filtered by which
+     * metadata fields are empty, with thumbnail URLs and status indicators.
+     */
+    public function handle_browse_missing_images()
+    {
+        check_ajax_referer('llm_media_generator', 'nonce');
+
+        if (!current_user_can('upload_files')) {
+            wp_send_json_error(array('message' => __('Insufficient permissions', 'llm-seo-generator')));
+        }
+
+        $fields = isset($_POST['fields']) && is_array($_POST['fields'])
+            ? array_map('sanitize_text_field', $_POST['fields'])
+            : array('alt_text');
+
+        $page    = isset($_POST['page']) ? max(1, intval($_POST['page'])) : 1;
+        $per_page = isset($_POST['per_page']) ? min(100, max(1, intval($_POST['per_page']))) : 24;
+
+        // Get all image attachment IDs
+        $all_ids = get_posts(array(
+            'post_type'      => 'attachment',
+            'post_mime_type' => 'image',
+            'post_status'    => 'inherit',
+            'posts_per_page' => -1,
+            'fields'         => 'ids',
+            'orderby'        => 'date',
+            'order'          => 'DESC',
+        ));
+
+        // Filter to only those missing at least one of the requested fields
+        $matching_ids = array();
+        foreach ($all_ids as $id) {
+            $post = get_post($id);
+            if (!$post) {
+                continue;
+            }
+            foreach ($fields as $field) {
+                $is_missing = false;
+                switch ($field) {
+                    case 'alt_text':
+                        $is_missing = empty(get_post_meta($id, '_wp_attachment_image_alt', true));
+                        break;
+                    case 'caption':
+                        $is_missing = empty($post->post_excerpt);
+                        break;
+                    case 'description':
+                        $is_missing = empty($post->post_content);
+                        break;
+                }
+                if ($is_missing) {
+                    $matching_ids[] = $id;
+                    break; // at least one field missing — include this image
+                }
+            }
+        }
+
+        $total   = count($matching_ids);
+        $pages   = max(1, ceil($total / $per_page));
+        $page    = min($page, $pages);
+        $offset  = ($page - 1) * $per_page;
+        $page_ids = array_slice($matching_ids, $offset, $per_page);
+
+        // Build image data for the page
+        $images = array();
+        foreach ($page_ids as $id) {
+            $post      = get_post($id);
+            $thumb_url = wp_get_attachment_image_url($id, 'thumbnail');
+            $full_url  = wp_get_attachment_image_url($id, 'medium');
+
+            $missing = array();
+            if (empty(get_post_meta($id, '_wp_attachment_image_alt', true))) {
+                $missing[] = 'alt_text';
+            }
+            if (empty($post->post_excerpt)) {
+                $missing[] = 'caption';
+            }
+            if (empty($post->post_content)) {
+                $missing[] = 'description';
+            }
+
+            $images[] = array(
+                'id'        => $id,
+                'title'     => $post->post_title,
+                'filename'  => wp_basename(get_attached_file($id)),
+                'thumbnail' => $thumb_url ?: '',
+                'medium'    => $full_url ?: '',
+                'missing'   => $missing,
+            );
+        }
+
+        wp_send_json_success(array(
+            'images'       => $images,
+            'total'        => $total,
+            'page'         => $page,
+            'pages'        => $pages,
+            'per_page'     => $per_page,
+            'all_ids'      => $matching_ids,
+        ));
     }
 }
