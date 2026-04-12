@@ -3,7 +3,7 @@
 /**
  * Plugin Name: LLM SEO Generator
  * Description: AI-powered SEO metadata generation for images using local (Ollama) or API-based LLMs (Claude, OpenAI). Generate alt text, captions, and descriptions with vision support.
- * Version: 1.1.0
+ * Version: 1.2.0
  * Author: Danny Breckenridge
  * Author URI: https://dannybreckenridge.com
  * License: GPL v2 or later
@@ -22,7 +22,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Define plugin constants
-define('LLM_SEO_VERSION', '1.1.0');
+define('LLM_SEO_VERSION', '1.2.0');
 define('LLM_SEO_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('LLM_SEO_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('LLM_SEO_PLUGIN_FILE', __FILE__);

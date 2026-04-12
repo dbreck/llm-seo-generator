@@ -5,6 +5,16 @@ All notable changes to this project are documented in this file.
 The format loosely follows [Keep a Changelog](https://keepachangelog.com/) and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] — 2026-04-12
+
+### Features
+- Image browser on both Single Image and Bulk Process tabs lets you find, view, and select images missing Alt Text, Captions, and/or Descriptions without opening the WordPress media library.
+- Filter checkboxes narrow results by which metadata fields are missing.
+- Single Image tab: clicking a browsed image selects it directly for generation.
+- Bulk Process tab: multi-select with Select All / Deselect All and a "Use Selected for Bulk Processing" button that feeds chosen images into the existing bulk workflow.
+- Paginated results (24 per page) with page navigation for large media libraries.
+- Missing-field badges on each thumbnail show at a glance which fields need attention (Alt, Cap, Desc).
+
 ## [1.1.0] — 2026-04-11
 
 ### Features
