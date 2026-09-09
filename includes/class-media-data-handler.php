@@ -205,7 +205,9 @@ class LLM_SEO_Media_Data_Handler
         if (isset($metadata_array['title'])) {
             $title = sanitize_text_field($metadata_array['title']);
             $result = update_post_meta($attachment_id, self::META_TITLE, $title);
-            if ($result === false) {
+            // update_post_meta() returns false when the value is unchanged — that's
+            // not a failure. Only flag failure if the value did not actually persist.
+            if ($result === false && get_post_meta($attachment_id, self::META_TITLE, true) !== $title) {
                 $success = false;
             }
 
@@ -220,7 +222,7 @@ class LLM_SEO_Media_Data_Handler
         if (isset($metadata_array['alt_text'])) {
             $alt_text = sanitize_text_field($metadata_array['alt_text']);
             $result = update_post_meta($attachment_id, self::META_ALT_TEXT, $alt_text);
-            if ($result === false) {
+            if ($result === false && get_post_meta($attachment_id, self::META_ALT_TEXT, true) !== $alt_text) {
                 $success = false;
             }
 
@@ -232,7 +234,7 @@ class LLM_SEO_Media_Data_Handler
         if (isset($metadata_array['caption'])) {
             $caption = sanitize_text_field($metadata_array['caption']);
             $result = update_post_meta($attachment_id, self::META_CAPTION, $caption);
-            if ($result === false) {
+            if ($result === false && get_post_meta($attachment_id, self::META_CAPTION, true) !== $caption) {
                 $success = false;
             }
 
@@ -247,7 +249,7 @@ class LLM_SEO_Media_Data_Handler
         if (isset($metadata_array['description'])) {
             $description = sanitize_textarea_field($metadata_array['description']);
             $result = update_post_meta($attachment_id, self::META_DESCRIPTION, $description);
-            if ($result === false) {
+            if ($result === false && get_post_meta($attachment_id, self::META_DESCRIPTION, true) !== $description) {
                 $success = false;
             }
 
