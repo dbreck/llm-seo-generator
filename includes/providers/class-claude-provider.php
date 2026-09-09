@@ -42,10 +42,8 @@ class LLM_SEO_Claude_Provider extends LLM_SEO_Abstract_Provider
     {
         // Check if we have an API key
         $api_key = $this->get_api_key();
-        error_log('LLM SEO Generator: Claude availability check - API key present: ' . (!empty($api_key) ? 'YES' : 'NO'));
-        if (!empty($api_key)) {
-            error_log('LLM SEO Generator: Claude API key format: ' . substr($api_key, 0, 10) . '...');
-        }
+        llm_seo_log('Claude availability check - API key present: ' . (!empty($api_key) ? 'YES' : 'NO'));
+        // SECURITY: do not log any portion of the key (even a prefix substring).
         return !empty($api_key);
     }
 
@@ -301,23 +299,23 @@ class LLM_SEO_Claude_Provider extends LLM_SEO_Abstract_Provider
         // 1. From constructor config
         if (isset($this->config['api_key']) && !empty($this->config['api_key'])) {
             $api_key = $this->config['api_key'];
-            error_log('LLM SEO Generator: Claude API key found in config');
+            llm_seo_log('Claude API key found in config');
         }
         // 2. From WordPress options (direct)
         elseif (!empty(get_option('llm_seo_claude_api_key', ''))) {
             $api_key = get_option('llm_seo_claude_api_key', '');
-            error_log('LLM SEO Generator: Claude API key found in direct option');
+            llm_seo_log('Claude API key found in direct option');
         }
         // 3. From WordPress options (provider-specific format)
         elseif (!empty(get_option('llm_seo_provider_config', array()))) {
             $provider_config = get_option('llm_seo_provider_config', array());
             if (isset($provider_config['api_key'])) {
                 $api_key = $provider_config['api_key'];
-                error_log('LLM SEO Generator: Claude API key found in provider config');
+                llm_seo_log('Claude API key found in provider config');
             }
         }
 
-        error_log('LLM SEO Generator: Claude API key result: ' . (!empty($api_key) ? 'FOUND' : 'NOT FOUND'));
+        llm_seo_log('Claude API key result: ' . (!empty($api_key) ? 'FOUND' : 'NOT FOUND'));
         return $api_key;
     }
 

@@ -5,6 +5,25 @@ All notable changes to this project are documented in this file.
 The format loosely follows [Keep a Changelog](https://keepachangelog.com/) and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.3.2] — 2026-09-09
+
+### Changed
+- **Diagnostic logging is now opt-in.** The plugin wrote roughly fifteen "Starting to load dependencies" / "Successfully loaded …" / "… initialized" lines to the PHP error log on every request (front end, admin and WP-CLI, where they surface on stderr). Those boot-time lines are removed. All remaining informational messages (provider registration, request/response traces, image conversion steps, API-key presence checks) go through a new `llm_seo_log()` helper and are silent unless `define('LLM_SEO_DEBUG', true);` is set in `wp-config.php`. Errors and warnings (missing files, failed requests, image read/convert failures) still log unconditionally.
+
+_(1.3.0 and 1.3.1 shipped without changelog entries.)_
+
+## [1.2.2] — 2026-05-12
+
+### Security
+- **API key was being printed to the WordPress error log on every page load** via a `print_r($provider_config, true)` debug statement in `LLMProviderManager::init_active_provider()`. In environments with `WP_DEBUG_LOG` enabled, the full key was written to `wp-content/debug.log`; in some wp-cli setups (notably Local by Flywheel with default logging), the key surfaced in CLI stdout. Replaced with a redacted log that only lists the config keys present, never values.
+- Removed two additional substring-of-key log statements in `class-claude-provider.php` and `class-openai-provider.php` that printed the first 10 characters of the key. The substring alone wasn't sensitive (it's the public Anthropic/OpenAI key prefix), but logging any portion of a credential is bad hygiene.
+- **Anyone running v1.2.1 or earlier with `WP_DEBUG_LOG` enabled should rotate their API keys.**
+
+## [1.2.1] — 2026-05-12
+
+### Features
+- Site Context → Business Type dropdown expanded with categories better suited to portfolio sites in construction, real-estate, and adjacent industries: Construction, Home Builder, Architecture & Design, Luxury Condominium Sales, Apartments & Rentals, Marketing Agency, and Wellness. The dropdown is now ordered by domain grouping (real-estate cluster → building cluster → services → health → other) rather than the original ad-hoc order.
+
 ## [1.2.0] — 2026-04-12
 
 ### Features

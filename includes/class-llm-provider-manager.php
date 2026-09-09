@@ -54,7 +54,7 @@ class LLM_SEO_Provider_Manager
      */
     private function load_providers()
     {
-        error_log('LLM SEO Generator: Loading providers');
+        llm_seo_log('Loading providers');
 
         // Load provider classes
         require_once LLM_SEO_PLUGIN_DIR . 'includes/abstract-class-llm-provider.php';
@@ -67,7 +67,7 @@ class LLM_SEO_Provider_Manager
         $this->register_provider('ollama', 'LLM_SEO_Ollama_Provider');
         $this->register_provider('openai', 'LLM_SEO_OpenAI_Provider');
 
-        error_log('LLM SEO Generator: Registered providers: ' . implode(', ', array_keys($this->providers)));
+        llm_seo_log('Registered providers: ' . implode(', ', array_keys($this->providers)));
 
         // Allow other plugins to register providers
         do_action('llm_seo_register_providers', $this);
@@ -82,12 +82,12 @@ class LLM_SEO_Provider_Manager
     public function register_provider($provider_id, $provider_class)
     {
         if (!class_exists($provider_class)) {
-            error_log('LLM SEO Generator: Failed to register provider ' . $provider_id . ' - class ' . $provider_class . ' not found');
+            llm_seo_log('Failed to register provider ' . $provider_id . ' - class ' . $provider_class . ' not found', true);
             return false;
         }
 
         $this->providers[$provider_id] = $provider_class;
-        error_log('LLM SEO Generator: Successfully registered provider: ' . $provider_id);
+        llm_seo_log('Successfully registered provider: ' . $provider_id);
         return true;
     }
 
@@ -171,8 +171,12 @@ class LLM_SEO_Provider_Manager
         // Build config array from individual options
         $provider_config = $this->load_provider_config($active_provider_id);
 
-        error_log('LLM SEO Generator: Active provider: ' . $active_provider_id);
-        error_log('LLM SEO Generator: Provider config loaded: ' . print_r($provider_config, true));
+        llm_seo_log('Active provider: ' . $active_provider_id);
+        // SECURITY: never print_r the full config — it contains the API key.
+        // Log only the set of keys present so we can still debug missing fields.
+        if (is_array($provider_config)) {
+            llm_seo_log('Provider config keys: ' . implode(', ', array_keys($provider_config)));
+        }
 
         $this->active_provider = $this->get_provider($active_provider_id, $provider_config);
     }

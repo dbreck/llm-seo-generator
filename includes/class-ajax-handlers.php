@@ -186,7 +186,7 @@ class LLM_SEO_Ajax_Handlers
                     $prepared_image = $this->prepare_image_for_ollama($file_path, $mime_type);
 
                     if (is_wp_error($prepared_image)) {
-                        error_log('LLM SEO Generator: Image preparation failed: ' . $prepared_image->get_error_message());
+                        llm_seo_log('Image preparation failed: ' . $prepared_image->get_error_message(), true);
                         throw new Exception('Image preparation failed: ' . $prepared_image->get_error_message());
                     }
 
@@ -194,12 +194,12 @@ class LLM_SEO_Ajax_Handlers
                     $temp_file_cleanup = $prepared_image['cleanup'];
                     $mime_type = $prepared_image['mime_type']; // Update to converted MIME type
 
-                    error_log(sprintf(
-                        'LLM SEO Generator: Image prepared for Ollama - Format: %s, Size: %d bytes, Encoded: %d bytes',
+                    llm_seo_log(sprintf(
+                        'Image prepared for Ollama - Format: %s, Size: %d bytes, Encoded: %d bytes',
                         $mime_type,
                         strlen($prepared_image['data']),
                         strlen($image_data)
-                    ));
+                    ), true);
                 } else {
                     // For other providers (Claude, OpenAI), read image directly
                     $image_contents = @file_get_contents($file_path);
@@ -211,21 +211,21 @@ class LLM_SEO_Ajax_Handlers
                         if ($is_valid) {
                             // Base64 encode the raw binary data
                             $image_data = base64_encode($image_contents);
-                            error_log(sprintf(
-                                'LLM SEO Generator: Image encoded for vision - Format: %s, Original size: %d bytes, Encoded size: %d bytes',
+                            llm_seo_log(sprintf(
+                                'Image encoded for vision - Format: %s, Original size: %d bytes, Encoded size: %d bytes',
                                 $mime_type,
                                 strlen($image_contents),
                                 strlen($image_data)
-                            ));
+                            ), true);
                         } else {
-                            error_log('LLM SEO Generator: Warning - Image validation failed for: ' . $file_path . ' (MIME: ' . $mime_type . ')');
+                            llm_seo_log('Warning - Image validation failed for: ' . $file_path . ' (MIME: ' . $mime_type . ')', true);
                         }
                     } else {
-                        error_log('LLM SEO Generator: Warning - Failed to read image contents: ' . $file_path);
+                        llm_seo_log('Warning - Failed to read image contents: ' . $file_path, true);
                     }
                 }
             } else {
-                error_log('LLM SEO Generator: Warning - Image file not accessible: ' . $file_path);
+                llm_seo_log('Warning - Image file not accessible: ' . $file_path, true);
             }
 
             // Build prompt with SEO keywords
@@ -249,7 +249,7 @@ class LLM_SEO_Ajax_Handlers
             // Clean up temp file if it was created
             if ($temp_file_cleanup && file_exists($temp_file_cleanup)) {
                 @unlink($temp_file_cleanup);
-                error_log('LLM SEO Generator: Cleaned up temp file: ' . $temp_file_cleanup);
+                llm_seo_log('Cleaned up temp file: ' . $temp_file_cleanup);
             }
 
             // Return success response
@@ -265,7 +265,7 @@ class LLM_SEO_Ajax_Handlers
             // Clean up temp file on error
             if (isset($temp_file_cleanup) && $temp_file_cleanup && file_exists($temp_file_cleanup)) {
                 @unlink($temp_file_cleanup);
-                error_log('LLM SEO Generator: Cleaned up temp file after error: ' . $temp_file_cleanup);
+                llm_seo_log('Cleaned up temp file after error: ' . $temp_file_cleanup);
             }
 
             wp_send_json_error(array(
@@ -313,7 +313,7 @@ class LLM_SEO_Ajax_Handlers
 
             default:
                 // For other formats, just check if we have data
-                error_log('LLM SEO Generator: Unknown image format: ' . $mime_type);
+                llm_seo_log('Unknown image format: ' . $mime_type, true);
                 return true;
         }
     }
@@ -329,7 +329,7 @@ class LLM_SEO_Ajax_Handlers
     {
         // JPEG images can be used directly
         if (in_array($mime_type, array('image/jpeg', 'image/jpg'))) {
-            error_log('LLM SEO Generator: Image is already JPEG, no conversion needed');
+            llm_seo_log('Image is already JPEG, no conversion needed');
             $image_data = @file_get_contents($file_path);
 
             if ($image_data === false) {
@@ -345,13 +345,13 @@ class LLM_SEO_Ajax_Handlers
 
         // Convert PNG and WebP to JPEG for better Ollama compatibility
         if (in_array($mime_type, array('image/png', 'image/webp'))) {
-            error_log(sprintf('LLM SEO Generator: Converting %s to JPEG for Ollama', $mime_type));
+            llm_seo_log(sprintf('Converting %s to JPEG for Ollama', $mime_type));
 
             // Use WordPress image editor
             $editor = wp_get_image_editor($file_path);
 
             if (is_wp_error($editor)) {
-                error_log('LLM SEO Generator: Image editor error: ' . $editor->get_error_message());
+                llm_seo_log('Image editor error: ' . $editor->get_error_message(), true);
                 return new WP_Error(
                     'editor_failed',
                     sprintf(__('Failed to initialize image editor: %s', 'llm-seo-generator'), $editor->get_error_message())
@@ -377,7 +377,7 @@ class LLM_SEO_Ajax_Handlers
 
             if (is_wp_error($saved)) {
                 @unlink($temp_file);
-                error_log('LLM SEO Generator: Image save error: ' . $saved->get_error_message());
+                llm_seo_log('Image save error: ' . $saved->get_error_message(), true);
                 return new WP_Error(
                     'save_failed',
                     sprintf(__('Failed to convert image: %s', 'llm-seo-generator'), $saved->get_error_message())
@@ -392,11 +392,11 @@ class LLM_SEO_Ajax_Handlers
                 return new WP_Error('read_converted_failed', __('Failed to read converted JPEG image', 'llm-seo-generator'));
             }
 
-            error_log(sprintf(
-                'LLM SEO Generator: Successfully converted %s to JPEG (size: %d bytes)',
+            llm_seo_log(sprintf(
+                'Successfully converted %s to JPEG (size: %d bytes)',
                 $mime_type,
                 strlen($image_data)
-            ));
+            ), true);
 
             return array(
                 'data' => $image_data,
@@ -406,7 +406,7 @@ class LLM_SEO_Ajax_Handlers
         }
 
         // For other formats, try to read directly
-        error_log(sprintf('LLM SEO Generator: Unsupported format %s, attempting direct read', $mime_type));
+        llm_seo_log(sprintf('Unsupported format %s, attempting direct read', $mime_type), true);
         $image_data = @file_get_contents($file_path);
 
         if ($image_data === false) {
@@ -668,7 +668,7 @@ class LLM_SEO_Ajax_Handlers
                     'data' => $image_data
                 )
             );
-            error_log('LLM SEO Generator: Sending image to Claude vision API');
+            llm_seo_log('Sending image to Claude vision API');
         }
 
         // Add text prompt
@@ -764,7 +764,7 @@ class LLM_SEO_Ajax_Handlers
         // Add images array for vision support (Ollama format)
         if ($image_data) {
             $body['images'] = array($image_data);
-            error_log('LLM SEO Generator: Sending image to Ollama vision model');
+            llm_seo_log('Sending image to Ollama vision model');
         }
 
         $response = wp_remote_post($endpoint . '/api/generate', array(
@@ -836,7 +836,7 @@ class LLM_SEO_Ajax_Handlers
                     'url' => 'data:' . $mime_type . ';base64,' . $image_data
                 )
             );
-            error_log('LLM SEO Generator: Sending image to OpenAI vision API');
+            llm_seo_log('Sending image to OpenAI vision API');
         }
 
         // Add text prompt

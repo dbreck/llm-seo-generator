@@ -322,9 +322,9 @@ class LLM_SEO_Ollama_Provider extends LLM_SEO_Abstract_Provider
         $endpoint = $this->get_endpoint();
         $model = $this->get_model();
 
-        error_log('LLM SEO Generator: Making Ollama request to ' . $endpoint . '/api/generate');
-        error_log('LLM SEO Generator: Using model: ' . $model);
-        error_log('LLM SEO Generator: Prompt length: ' . strlen($prompt));
+        llm_seo_log('Making Ollama request to ' . $endpoint . '/api/generate');
+        llm_seo_log('Using model: ' . $model);
+        llm_seo_log('Prompt length: ' . strlen($prompt));
 
         $body = array(
             'model' => $model,
@@ -335,7 +335,7 @@ class LLM_SEO_Ollama_Provider extends LLM_SEO_Abstract_Provider
             )
         );
 
-        error_log('LLM SEO Generator: Request body: ' . json_encode($body));
+        llm_seo_log('Request body: ' . json_encode($body));
 
         $response = wp_remote_post($endpoint . '/api/generate', array(
             'headers' => array(
@@ -346,18 +346,18 @@ class LLM_SEO_Ollama_Provider extends LLM_SEO_Abstract_Provider
         ));
 
         if (is_wp_error($response)) {
-            error_log('LLM SEO Generator: Ollama request failed with WP_Error: ' . $response->get_error_message());
+            llm_seo_log('Ollama request failed with WP_Error: ' . $response->get_error_message(), true);
             throw new Exception(__('Ollama request failed: ', 'llm-seo-generator') . $response->get_error_message());
         }
 
         $response_code = wp_remote_retrieve_response_code($response);
         $response_body = wp_remote_retrieve_body($response);
 
-        error_log('LLM SEO Generator: Ollama response code: ' . $response_code);
-        error_log('LLM SEO Generator: Ollama response body: ' . substr($response_body, 0, 500));
+        llm_seo_log('Ollama response code: ' . $response_code);
+        llm_seo_log('Ollama response body: ' . substr($response_body, 0, 500));
 
         if ($response_code !== 200) {
-            error_log('LLM SEO Generator: Ollama error - Code: ' . $response_code . ', Body: ' . $response_body);
+            llm_seo_log('Ollama error - Code: ' . $response_code . ', Body: ' . $response_body, true);
             throw new Exception(__('Ollama returned error code: ', 'llm-seo-generator') . $response_code . ' - Response: ' . $response_body);
         }
 

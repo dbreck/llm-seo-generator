@@ -3,7 +3,7 @@
 /**
  * Plugin Name: LLM SEO Generator
  * Description: AI-powered SEO metadata generation for images using local (Ollama) or API-based LLMs (Claude, OpenAI). Generate alt text, captions, and descriptions with vision support.
- * Version: 1.2.0
+ * Version: 1.3.2
  * Author: Danny Breckenridge
  * Author URI: https://dannybreckenridge.com
  * License: GPL v2 or later
@@ -22,7 +22,24 @@ if (!defined('ABSPATH')) {
 }
 
 // Define plugin constants
-define('LLM_SEO_VERSION', '1.2.0');
+define('LLM_SEO_VERSION', '1.3.2');
+
+/**
+ * Diagnostic logging. Informational messages are silent unless LLM_SEO_DEBUG
+ * is defined true (wp-config.php); errors and warnings always reach the log.
+ * Before 1.3.2 the plugin wrote ~15 "Successfully loaded ..." lines on every
+ * request, which spammed debug.log and WP-CLI stderr.
+ *
+ * @param string $message Message without the "LLM SEO Generator:" prefix.
+ * @param bool   $always  True for errors/warnings that should log regardless.
+ */
+function llm_seo_log($message, $always = false)
+{
+    if (!$always && !(defined('LLM_SEO_DEBUG') && LLM_SEO_DEBUG)) {
+        return;
+    }
+    error_log('LLM SEO Generator: ' . $message);
+}
 define('LLM_SEO_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('LLM_SEO_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('LLM_SEO_PLUGIN_FILE', __FILE__);
@@ -90,9 +107,6 @@ class LLM_SEO_Generator
      */
     private function load_dependencies()
     {
-        // Add diagnostic logging
-        error_log('LLM SEO Generator: Starting to load dependencies');
-
         // Core classes
         $required_files = array(
             'includes/class-seo-data-handler.php',
@@ -107,52 +121,44 @@ class LLM_SEO_Generator
             $file_path = LLM_SEO_PLUGIN_DIR . $file;
             if (file_exists($file_path)) {
                 require_once $file_path;
-                error_log('LLM SEO Generator: Successfully loaded ' . $file);
             } else {
-                error_log('LLM SEO Generator: ERROR - Missing file: ' . $file_path);
+                llm_seo_log('ERROR - Missing file: ' . $file_path, true);
                 return false;
             }
         }
 
         // Initialize core components with error handling
         try {
-            error_log('LLM SEO Generator: Initializing core components');
-
             if (class_exists('LLM_SEO_Data_Handler')) {
                 $this->seo_data_handler = new LLM_SEO_Data_Handler();
-                error_log('LLM SEO Generator: SEO Data Handler initialized');
             } else {
-                error_log('LLM SEO Generator: ERROR - LLM_SEO_Data_Handler class not found');
+                llm_seo_log('ERROR - LLM_SEO_Data_Handler class not found', true);
             }
 
             if (class_exists('LLM_SEO_Media_Data_Handler')) {
                 $this->media_data_handler = new LLM_SEO_Media_Data_Handler();
-                error_log('LLM SEO Generator: Media Data Handler initialized');
             } else {
-                error_log('LLM SEO Generator: ERROR - LLM_SEO_Media_Data_Handler class not found');
+                llm_seo_log('ERROR - LLM_SEO_Media_Data_Handler class not found', true);
             }
 
             if (class_exists('LLM_SEO_Content_Extractor')) {
                 $this->content_extractor = new LLM_SEO_Content_Extractor();
-                error_log('LLM SEO Generator: Content Extractor initialized');
             } else {
-                error_log('LLM SEO Generator: ERROR - LLM_SEO_Content_Extractor class not found');
+                llm_seo_log('ERROR - LLM_SEO_Content_Extractor class not found', true);
             }
 
             if (class_exists('LLM_SEO_Provider_Manager')) {
                 $this->provider_manager = LLM_SEO_Provider_Manager::get_instance();
-                error_log('LLM SEO Generator: Provider Manager initialized');
             } else {
-                error_log('LLM SEO Generator: ERROR - LLM_SEO_Provider_Manager class not found');
+                llm_seo_log('ERROR - LLM_SEO_Provider_Manager class not found', true);
             }
 
             // Initialize admin settings if in admin
             if (is_admin()) {
                 if (class_exists('LLM_SEO_Admin_Settings')) {
                     $this->admin_settings = new LLM_SEO_Admin_Settings();
-                    error_log('LLM SEO Generator: Admin Settings initialized');
                 } else {
-                    error_log('LLM SEO Generator: ERROR - LLM_SEO_Admin_Settings class not found');
+                    llm_seo_log('ERROR - LLM_SEO_Admin_Settings class not found', true);
                 }
 
                 // Initialize AJAX handlers with dependencies
@@ -161,17 +167,15 @@ class LLM_SEO_Generator
                         $this->media_data_handler,
                         $this->provider_manager
                     );
-                    error_log('LLM SEO Generator: AJAX Handlers initialized');
                 } else {
-                    error_log('LLM SEO Generator: ERROR - LLM_SEO_Ajax_Handlers class not found');
+                    llm_seo_log('ERROR - LLM_SEO_Ajax_Handlers class not found', true);
                 }
             }
         } catch (Exception $e) {
-            error_log('LLM SEO Generator: Exception during initialization: ' . $e->getMessage());
+            llm_seo_log('Exception during initialization: ' . $e->getMessage(), true);
             return false;
         }
 
-        error_log('LLM SEO Generator: Dependencies loaded successfully');
         return true;
     }
 
@@ -194,16 +198,12 @@ class LLM_SEO_Generator
      */
     private function init_admin()
     {
-        error_log('LLM SEO Generator: Initializing admin interface');
-
         // Add meta box to posts/pages
         add_action('add_meta_boxes', array($this, 'add_seo_meta_box'));
 
         // Handle AJAX requests
         add_action('wp_ajax_llm_seo_generate', array($this, 'ajax_generate_seo'));
         add_action('wp_ajax_llm_seo_bulk_process', array($this, 'ajax_bulk_process'));
-
-        error_log('LLM SEO Generator: Admin hooks registered (menu handled by admin settings class)');
     }
 
     /**
